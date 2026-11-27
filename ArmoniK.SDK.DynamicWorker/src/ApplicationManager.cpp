@@ -3,6 +3,8 @@
 #include <armonik/sdk/common/Configuration.h>
 #include <armonik/sdk/common/TaskPayload.h>
 #include <armonik/sdk/common/internal/ConventionPayload.h>
+#include <climits>
+#include <cstdlib>
 #include <sstream>
 
 namespace ArmoniK {
@@ -58,12 +60,25 @@ armonik::api::worker::ProcessStatus ApplicationManager::Execute(armonik::api::wo
 ApplicationManager &ApplicationManager::UseLibrary(const ArmoniK::Sdk::Common::DynamicLibrary &lib,
                                                    const std::string &service_namespace,
                                                    const std::string &service_name) & {
-  if (lib.library_path == currentLibraryPath && service_name == currentLibraryServiceName) {
+  // Compare canonical paths, so that two spellings of the same file (relative path, "./", symlink) reuse the library
+  // already loaded, for example the one preloaded at startup. A path that cannot be resolved is kept as is, so that
+  // dlopen reports the error.
+  std::string library_path = lib.library_path;
+  char resolved[PATH_MAX];
+  if (::realpath(library_path.c_str(), resolved) != nullptr) {
+    library_path = resolved;
+  }
+
+  if (library_path == currentLibraryPath && service_name == currentLibraryServiceName) {
     return *this;
   }
   service_manager.clear();
   currentId.clear();
-  currentLibrary = DynamicLib(lib.library_path.c_str());
+  // Forget the current library until the new one is fully set up, so that a failure below never leaves a stale cache
+  // entry that a later call would reuse with no service
+  currentLibraryPath.clear();
+  currentLibraryServiceName.clear();
+  currentLibrary = DynamicLib(library_path.c_str());
 
   const std::string prefix = "armonik";
   functionPointers =
@@ -73,11 +88,10 @@ ApplicationManager &ApplicationManager::UseLibrary(const ArmoniK::Sdk::Common::D
                               currentLibrary.get<armonik_leave_session_t>((prefix + "_leave_session").c_str()),
                               currentLibrary.get<armonik_call_t>((prefix + "_call").c_str())};
 
-  currentLibraryPath = lib.library_path;
+  service_manager = ServiceManager(functionPointers, ServiceId({library_path, ""}, service_namespace, service_name));
+  currentLibraryPath = library_path;
   currentLibraryServiceName = service_name;
-  service_manager =
-      ServiceManager(functionPointers, ServiceId({lib.library_path, ""}, service_namespace, service_name));
-  logger.info("Successfully loaded library " + lib.library_path);
+  logger.info("Successfully loaded library " + library_path);
   return *this;
 }
 ApplicationManager::ApplicationManager(const ArmoniK::Sdk::Common::Configuration &config,
