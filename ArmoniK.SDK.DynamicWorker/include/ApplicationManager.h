@@ -38,6 +38,14 @@ public:
                               const armonik::api::common::logger::Logger &logger);
 
   /**
+   * @brief Destroys the current service, then unloads the library
+   */
+  ~ApplicationManager();
+
+  ApplicationManager(const ApplicationManager &) = delete;
+  ApplicationManager &operator=(const ApplicationManager &) = delete;
+
+  /**
    * @brief Configures the application manager to use the given application
    * @param appId Application Id
    * @return this ApplicationHandler
@@ -55,8 +63,14 @@ public:
    * @param service_namespace Namespace passed to armonik_create_service (empty for single-service workers)
    * @param service_name Name passed to armonik_create_service (empty for single-service workers)
    * @return this ApplicationManager
-   * @note Caches by canonical library_path + service_name; a repeated call with the same values is a no-op.
-   * @note If loading fails, nothing stays cached: the next call loads the library again.
+   * @note Caches by library_path + service_name; a repeated call with the same values is a no-op. A library_path
+   * containing a '/' is compared after resolving it with realpath, so other spellings of the same file match. The cache
+   * only compares paths: a file replaced at the same path is not loaded again while it is cached.
+   * @note If loading fails (missing symbol, armonik_create_service throws), the library is unloaded and nothing is
+   * cached: the next call loads it again from scratch.
+   * @throws ArmoniK::Sdk::Common::ArmoniKSdkException if the library cannot be loaded, or if armonik_create_service
+   * throws an ArmoniKSdkException
+   * @throws std::runtime_error if armonik_create_service throws any other exception
    */
   ApplicationManager &UseLibrary(const ArmoniK::Sdk::Common::DynamicLibrary &lib,
                                  const std::string &service_namespace = "", const std::string &service_name = "") &;
@@ -129,7 +143,8 @@ private:
   std::string applicationsBasePath;
 
   /**
-   * @brief Path of the currently loaded library (convention mode); empty when in legacy mode
+   * @brief Path of the currently loaded library (convention mode); empty in legacy mode, and while no convention
+   * library is fully set up
    */
   std::string currentLibraryPath;
 

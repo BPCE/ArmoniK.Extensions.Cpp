@@ -27,6 +27,9 @@ ServiceManager::ServiceManager(ArmoniKFunctionPointers functionsPointers, Servic
 }
 ServiceManager::~ServiceManager() { clear(); }
 ServiceManager &ServiceManager::UseSession(const std::string &sessionId) & {
+  if (serviceId.empty()) {
+    throw ArmoniK::Sdk::Common::ArmoniKSdkException("No service is loaded");
+  }
   if (sessionId != current_session) {
     if (!current_session.empty()) {
       functionPointers.leave_session(service_context, session_context);
@@ -84,6 +87,10 @@ void ServiceManager::clear() {
   }
   functionPointers.destroy_service(service_context);
   serviceId.clear();
+  // The library may be unloaded after this: keep no pointer into it
+  service_context = nullptr;
+  session_context = nullptr;
+  functionPointers.clear();
 }
 } // namespace DynamicWorker
 } // namespace Sdk

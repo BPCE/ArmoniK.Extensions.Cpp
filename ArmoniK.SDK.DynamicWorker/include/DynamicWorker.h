@@ -25,8 +25,11 @@ public:
    * @note Configuration key: `Worker__PreloadLibraryPath` (default: empty, no preloading) (type: string)
    * @note Path of a convention-mode library to load at startup, before the first task, together with its service
    *       (armonik_create_service). A task using the same library and service name then reuses it instead of loading
-   *       it. If preloading fails, a warning is logged and the library is loaded by the first task, as without
-   *       preloading. A task using another library, or a library blob, replaces the preloaded one.
+   *       it. If preloading fails (library not found, missing symbol, armonik_create_service throws), a warning is
+   *       logged, the library is unloaded, and the first task loads it again. A crash or a hang in the library's
+   *       static initializers or in armonik_create_service cannot be caught, and now happens at startup. A task using
+   *       another library, or a library blob, replaces the preloaded one. The file is read once at startup: replacing
+   *       it at the same path afterwards has no effect until the worker restarts or loads another library.
    * @note Configuration key: `Worker__PreloadServiceNamespace` (default: empty) (type: string)
    * @note Service namespace passed to armonik_create_service when preloading. Should match the application_namespace
    *       of the tasks.
@@ -54,7 +57,8 @@ private:
   /**
    * @brief Loads the library given by Worker__PreloadLibraryPath and creates its service, if that key is set
    * @param config Configuration
-   * @note Never throws: a failure is logged as a warning, and the library is then loaded by the first task
+   * @note A failure to load the library or to create its service is logged as a warning, not thrown, and the
+   *       library is then loaded by the first task
    */
   void PreloadLibrary(const ArmoniK::Sdk::Common::Configuration &config);
 
