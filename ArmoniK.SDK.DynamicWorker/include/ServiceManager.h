@@ -61,7 +61,6 @@ public:
    * @return the service manager itself
    * If a different session is in use in the service, it will leave the session before entering the new one.
    * If the current session is the same as the requested session, this call does nothing.
-   * @throws ArmoniK::Sdk::Common::ArmoniKSdkException if no service is loaded
    */
   ServiceManager &UseSession(const std::string &sessionId) &;
 
