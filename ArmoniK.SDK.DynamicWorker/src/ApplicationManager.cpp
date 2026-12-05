@@ -3,8 +3,6 @@
 #include <armonik/sdk/common/Configuration.h>
 #include <armonik/sdk/common/TaskPayload.h>
 #include <armonik/sdk/common/internal/ConventionPayload.h>
-#include <climits>
-#include <cstdlib>
 #include <sstream>
 
 namespace ArmoniK {
@@ -60,19 +58,10 @@ armonik::api::worker::ProcessStatus ApplicationManager::Execute(armonik::api::wo
 ApplicationManager &ApplicationManager::UseLibrary(const ArmoniK::Sdk::Common::DynamicLibrary &lib,
                                                    const std::string &service_namespace,
                                                    const std::string &service_name) & {
-  // Resolve paths that contain a '/', so that two spellings of the same file ("./", "..", symlink) reuse the library
-  // already loaded, for example the one preloaded at startup. A bare name is kept as is: dlopen searches it in the
-  // library search path, not in the current directory. A path that cannot be resolved is also kept as is, so that
-  // dlopen reports the error.
-  std::string library_path = lib.library_path;
-  if (library_path.find('/') != std::string::npos) {
-    char resolved[PATH_MAX];
-    if (::realpath(library_path.c_str(), resolved) != nullptr) {
-      library_path = resolved;
-    }
-  }
-
-  if (library_path == currentLibraryPath && service_name == currentLibraryServiceName) {
+  // The path is compared as given, not resolved: two symlinks to the same file in different directories are different
+  // libraries when the library finds its dependencies through $ORIGIN
+  if (lib.library_path == currentLibraryPath && service_namespace == currentLibraryServiceNamespace &&
+      service_name == currentLibraryServiceName) {
     return *this;
   }
   service_manager.clear();
@@ -80,8 +69,12 @@ ApplicationManager &ApplicationManager::UseLibrary(const ArmoniK::Sdk::Common::D
   // Forget the current library until the new one is fully set up, so that a failure below never leaves a stale cache
   // entry that a later call would reuse with no service
   currentLibraryPath.clear();
+  currentLibraryServiceNamespace.clear();
   currentLibraryServiceName.clear();
-  currentLibrary = DynamicLib(library_path.c_str());
+  // Unload the current library before loading the new one: while a file is loaded, dlopen returns it for any path to
+  // the same file, with the dependencies it was loaded with
+  currentLibrary = DynamicLib();
+  currentLibrary = DynamicLib(lib.library_path.c_str());
 
   const std::string prefix = "armonik";
   functionPointers =
@@ -91,10 +84,12 @@ ApplicationManager &ApplicationManager::UseLibrary(const ArmoniK::Sdk::Common::D
                               currentLibrary.get<armonik_leave_session_t>((prefix + "_leave_session").c_str()),
                               currentLibrary.get<armonik_call_t>((prefix + "_call").c_str())};
 
-  service_manager = ServiceManager(functionPointers, ServiceId({library_path, ""}, service_namespace, service_name));
-  currentLibraryPath = library_path;
+  service_manager =
+      ServiceManager(functionPointers, ServiceId({lib.library_path, ""}, service_namespace, service_name));
+  currentLibraryPath = lib.library_path;
+  currentLibraryServiceNamespace = service_namespace;
   currentLibraryServiceName = service_name;
-  logger.info("Successfully loaded library " + library_path);
+  logger.info("Successfully loaded library " + lib.library_path);
   return *this;
 }
 ApplicationManager::~ApplicationManager() {

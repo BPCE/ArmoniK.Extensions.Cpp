@@ -24,11 +24,13 @@ public:
    *       the worker. Set it to a writable volume when the root filesystem is read-only or has no /tmp.
    * @note Configuration key: `Worker__PreloadLibraryPath` (default: empty, no preloading) (type: string)
    * @note Path of a convention-mode library to load at startup, before the first task, together with its service
-   *       (armonik_create_service). A task using the same library and service name then reuses them. If preloading
-   *       fails, a warning is logged and the first task loads the library as without preloading.
+   *       (armonik_create_service). A task using the same library path, service namespace and service name then
+   *       reuses them; the path is compared as given. A task uploading its library as a blob never matches, so the
+   *       first such task unloads the preloaded library. If preloading fails, a warning is logged and the first task
+   *       loads the library as without preloading.
    * @note Configuration key: `Worker__PreloadServiceNamespace` (default: empty) (type: string)
-   * @note Service namespace passed to armonik_create_service when preloading. Should match the application_namespace
-   *       of the tasks.
+   * @note Service namespace passed to armonik_create_service when preloading. Must match the application_namespace
+   *       of the tasks, or the first task creates the service again.
    * @note Configuration key: `Worker__PreloadServiceName` (default: empty) (type: string)
    * @note Service name passed to armonik_create_service when preloading. Must match the application_service of the
    *       tasks, or the first task creates the service again.
