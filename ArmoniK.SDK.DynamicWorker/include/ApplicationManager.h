@@ -66,6 +66,10 @@ public:
    * @note Caches by library_path + service_namespace + service_name; a repeated call with the same values is a no-op.
    * library_path is compared as given, so another spelling of the same file loads it again.
    * @note If loading fails, nothing is cached: the next call loads the library and creates its service again.
+   * @note On a cache miss, the current library is unloaded before the new one is loaded. Some libraries are never
+   * really unloaded by dlclose, for example those with STB_GNU_UNIQUE symbols (inline or template static variables)
+   * or linked with -z nodelete. Loading such a library again reuses the loaded copy: its static state is kept, and
+   * through another path (symlink) it keeps the dependencies resolved at its first load.
    */
   ApplicationManager &UseLibrary(const ArmoniK::Sdk::Common::DynamicLibrary &lib,
                                  const std::string &service_namespace = "", const std::string &service_name = "") &;
