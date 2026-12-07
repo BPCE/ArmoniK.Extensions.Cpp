@@ -4,7 +4,6 @@ set_and_check(ARMONIK_SDK_COMMON_PREFIX "@PACKAGE_CMAKE_INSTALL_PREFIX@")
 set_and_check(ARMONIK_SDK_COMMON_LIBPATH "@PACKAGE_CMAKE_INSTALL_LIBDIR@")
 
 include(CMakeFindDependencyMacro)
-find_dependency(nlohmann_json)
 find_dependency(ArmoniK.Api.Common CONFIG REQUIRED)
 
 include("${ARMONIK_SDK_COMMON_LIBPATH}/cmake/ArmoniK.SDK.Common/ArmoniK.SDK.CommonTargets.cmake")

@@ -21,7 +21,7 @@ configure_file(
 
 add_library(${PROJECT_NAME} STATIC ${SRC_CLIENT_FILES} ${HEADER_CLIENT_FILES})
 
-target_link_libraries(${PROJECT_NAME} PUBLIC ArmoniK.Api.Common PRIVATE nlohmann_json::nlohmann_json)
+target_link_libraries(${PROJECT_NAME} PUBLIC ArmoniK.Api.Common PRIVATE $<BUILD_INTERFACE:nlohmann_json::nlohmann_json>)
 
 target_include_directories(${PROJECT_NAME}
         PUBLIC
@@ -47,7 +47,7 @@ install(TARGETS ${PROJECT_NAME}
         LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
         RUNTIME DESTINATION ${CMAKE_INSTALL_LIBDIR}
         ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
-install(DIRECTORY ${HEADER_FILES_DIR}/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR} FILES_MATCHING PATTERN "*.h")
+install(DIRECTORY ${HEADER_FILES_DIR}/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR} FILES_MATCHING PATTERN "*.h" PATTERN "internal" EXCLUDE)
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/include/armonik/sdk/common/Version.h"
         DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/armonik/sdk/common)
 
