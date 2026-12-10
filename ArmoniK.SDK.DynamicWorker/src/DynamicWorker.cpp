@@ -24,7 +24,31 @@ DynamicWorker::DynamicWorker(std::unique_ptr<armonik::api::grpc::v1::agent::Agen
                              const ArmoniK::Sdk::Common::Configuration &config,
                              const armonik::api::common::logger::Logger &logger)
     : ArmoniKWorker(std::move(agent)), logger(logger.local({{"WorkerName", "DynamicWorker"}})), manager(config, logger),
-      library_base_dir_(config.get("Worker__LibraryDirectory")) {}
+      library_base_dir_(config.get("Worker__LibraryDirectory")) {
+  PreloadLibrary(config);
+}
+
+void DynamicWorker::PreloadLibrary(const ArmoniK::Sdk::Common::Configuration &config) {
+  ArmoniK::Sdk::Common::DynamicLibrary lib;
+  lib.library_path = config.get("Worker__PreloadLibraryPath");
+  if (lib.library_path.empty()) {
+    return;
+  }
+  const std::string service_namespace = config.get("Worker__PreloadServiceNamespace");
+  const std::string service_name = config.get("Worker__PreloadServiceName");
+
+  logger.info("Preloading library " + lib.library_path + " (service namespace '" + service_namespace +
+              "', service name '" + service_name + "')");
+  try {
+    manager.UseLibrary(lib, service_namespace, service_name);
+  } catch (const std::exception &e) {
+    logger.warning("Failed to preload library " + lib.library_path +
+                   ", it will be loaded by the first task: " + e.what());
+  } catch (...) {
+    logger.warning("Failed to preload library " + lib.library_path +
+                   ", it will be loaded by the first task: unknown error");
+  }
+}
 
 DynamicWorker::~DynamicWorker() {
   if (library_dir_.empty()) {

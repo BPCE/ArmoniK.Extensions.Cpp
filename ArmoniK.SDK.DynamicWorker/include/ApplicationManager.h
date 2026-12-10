@@ -38,6 +38,14 @@ public:
                               const armonik::api::common::logger::Logger &logger);
 
   /**
+   * @brief Destroys the current service, then unloads the library
+   */
+  ~ApplicationManager();
+
+  ApplicationManager(const ApplicationManager &) = delete;
+  ApplicationManager &operator=(const ApplicationManager &) = delete;
+
+  /**
    * @brief Configures the application manager to use the given application
    * @param appId Application Id
    * @return this ApplicationHandler
@@ -55,7 +63,13 @@ public:
    * @param service_namespace Namespace passed to armonik_create_service (empty for single-service workers)
    * @param service_name Name passed to armonik_create_service (empty for single-service workers)
    * @return this ApplicationManager
-   * @note Caches by library_path + service_name; a repeated call with the same values is a no-op.
+   * @note Caches by library_path + service_namespace + service_name; a repeated call with the same values is a no-op.
+   * library_path is compared as given, so another spelling of the same file loads it again.
+   * @note If loading fails, nothing is cached: the next call loads the library and creates its service again.
+   * @note On a cache miss, the current library is unloaded before the new one is loaded. Some libraries are never
+   * really unloaded by dlclose, for example those with STB_GNU_UNIQUE symbols (inline or template static variables)
+   * or linked with -z nodelete. Loading such a library again reuses the loaded copy: its static state is kept, and
+   * through another path (symlink) it keeps the dependencies resolved at its first load.
    */
   ApplicationManager &UseLibrary(const ArmoniK::Sdk::Common::DynamicLibrary &lib,
                                  const std::string &service_namespace = "", const std::string &service_name = "") &;
@@ -128,7 +142,8 @@ private:
   std::string applicationsBasePath;
 
   /**
-   * @brief Path of the currently loaded library (convention mode); empty when in legacy mode
+   * @brief Path of the currently loaded library (convention mode); empty in legacy mode, and while no convention
+   * library is fully set up
    */
   std::string currentLibraryPath;
 
@@ -136,6 +151,11 @@ private:
    * @brief Service name used when the current library was loaded (convention mode)
    */
   std::string currentLibraryServiceName;
+
+  /**
+   * @brief Service namespace used when the current library was loaded (convention mode)
+   */
+  std::string currentLibraryServiceNamespace;
 
   /**
    * @brief Local Logger
