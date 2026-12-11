@@ -66,7 +66,8 @@ case "$environment" in
     exit 1
 esac
 
-"${script_path}"/build-dynamic-worker.sh -e "$environment" -n "$worker_name" -v "$worker_version" -a "$api_version" -w "$working_dir"
+# -T: build and run the worker unit tests in the image build
+"${script_path}"/build-dynamic-worker.sh -e "$environment" -n "$worker_name" -v "$worker_version" -a "$api_version" -w "$working_dir" -T
 
 docker build --build-arg DynamicWorkerImage="${worker_name}:${worker_tag}" --build-arg BuildBaseImage="${build_base_image}" --build-arg WorkerLibVersion="$worker_version" -f "${working_dir}/ArmoniK.SDK.Worker.Test/Dockerfile" -t "${worker_test}:${worker_tag}" ${working_dir}
 

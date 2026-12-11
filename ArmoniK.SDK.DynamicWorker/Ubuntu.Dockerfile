@@ -32,6 +32,7 @@ RUN apt-get update && DEBIAN_FRONTEND="noninteractive" TZ="Europe/London" apt-ge
     libgrpc++-dev \
     libprotobuf-dev \
     nlohmann-json3-dev \
+    zlib1g-dev \
     git \
     && apt-get clean
 
@@ -69,7 +70,9 @@ COPY ./Packaging.cmake ./
 
 WORKDIR /app/builder/worker
 ARG WORKER_VERSION
-RUN cmake "-DCMAKE_INSTALL_PREFIX=/app/install" "-DBUILD_CLIENT=OFF" "-DBUILD_DYNAMICWORKER=ON" "-DBUILD_END2END=OFF" -DVERSION="${WORKER_VERSION}" /app/source/ && make -j $(nproc) install && make clean
+# BUILD_TESTS=ON builds and runs the unit tests, which downloads googletest. Off for the release images
+ARG BUILD_TESTS=OFF
+RUN cmake "-DCMAKE_INSTALL_PREFIX=/app/install" "-DBUILD_CLIENT=OFF" "-DBUILD_DYNAMICWORKER=ON" "-DBUILD_DYNAMICWORKER_TEST=${BUILD_TESTS}" "-DBUILD_END2END=OFF" -DVERSION="${WORKER_VERSION}" /app/source/ && make -j $(nproc) install && { [ "${BUILD_TESTS}" != "ON" ] || ctest --test-dir ArmoniK.SDK.DynamicWorker --output-on-failure; } && make clean
 
 # Start with the latest Alpine base image for the final stage
 FROM ubuntu:24.04 AS runner
@@ -83,6 +86,7 @@ RUN apt-get update && DEBIAN_FRONTEND="noninteractive" TZ="Europe/London" apt-ge
     libgrpc-dev \
     libgrpc++-dev \
     libprotobuf-dev \
+    zlib1g \
     && apt-get clean
 	
 # Create a non-root user and group for running the application

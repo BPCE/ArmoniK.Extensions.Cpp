@@ -67,7 +67,7 @@ DynamicLibrary TaskOptions::GetDynamicLibrary() const {
                                 "' in task options (required when '" + DynamicLibrary::KeyLibraryBlobId +
                                 "' is not set)");
     }
-    // library_path will be resolved at runtime from the blob content
+    // Required by the worker for a zip archive blob, which reports it; unused for a raw .so blob
   } else {
     lib.library_path = it->second;
   }

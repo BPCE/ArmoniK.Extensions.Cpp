@@ -107,7 +107,7 @@ public:
                                   std::shared_ptr<IServiceInvocationHandler> handler);
 
   /**
-   * @brief Uploads a shared library (.so) to ArmoniK blob storage and stores the resulting
+   * @brief Uploads a library to ArmoniK blob storage and stores the resulting
    * blob ID in @p lib. After this call, @p lib is ready to be passed to
    * TaskOptions::SetDynamicLibrary().
    *
@@ -115,7 +115,9 @@ public:
    * DynamicLibrary, so the worker can download and dlopen the library at runtime without
    * requiring the file to exist on the worker's local filesystem.
    *
-   * @param library_path Filesystem path to the .so file to upload
+   * @param library_path Filesystem path to the file to upload: a zip archive holding the .so, with
+   * lib.library_path set to its path inside the archive, as in the Java and C# SDKs. The DynamicWorker also
+   * accepts a raw .so, for which lib.library_path is unused
    * @param lib DynamicLibrary whose library_blob_id field will be set to the uploaded blob ID
    */
   void UploadLibrary(const std::string &library_path, Common::DynamicLibrary &lib);

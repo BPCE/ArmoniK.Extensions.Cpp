@@ -73,14 +73,17 @@ COPY ./Packaging.cmake ./
 
 WORKDIR /app/builder/worker
 ARG WORKER_VERSION
+# BUILD_TESTS=ON builds and runs the unit tests, which downloads googletest. Off for the release images
+ARG BUILD_TESTS=OFF
 RUN cmake -DCMAKE_INSTALL_PREFIX=/app/install \
     -DCMAKE_PREFIX_PATH=/usr/local/grpc \
     -DARMONIK_API_DIR=/armonik/api \
     -DBUILD_CLIENT=OFF \
     -DBUILD_DYNAMICWORKER=ON \
+    -DBUILD_DYNAMICWORKER_TEST=${BUILD_TESTS} \
     -DBUILD_END2END=OFF \
     -DVERSION="${WORKER_VERSION}" \
-    /app/source/ && make -j ${PARALLEL_JOBS} && make install && make clean
+    /app/source/ && make -j ${PARALLEL_JOBS} && make install && { [ "${BUILD_TESTS}" != "ON" ] || ctest --test-dir ArmoniK.SDK.DynamicWorker --output-on-failure; } && make clean
 
 # Start with the latest Alpine base image for the final stage
 FROM registry.access.redhat.com/ubi8 AS runner

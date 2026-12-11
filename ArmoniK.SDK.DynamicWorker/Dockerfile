@@ -31,7 +31,8 @@ RUN apk update && apk add --no-cache \
     grpc-dev \
     protobuf \
     protobuf-dev \
-    nlohmann-json
+    nlohmann-json \
+    zlib-dev
 
 # Update the PATH environment variable to include the gRPC libraries and binaries
 ENV LD_LIBRARY_PATH="/app/install/lib"
@@ -69,7 +70,9 @@ COPY ./Packaging.cmake ./
 # Build the application using the copied source files and protobuf definitions
 WORKDIR /app/builder/worker
 ARG WORKER_VERSION
-RUN cmake -DCMAKE_INSTALL_PREFIX="/app/install" -DBUILD_CLIENT=OFF -DBUILD_DYNAMICWORKER=ON -DBUILD_END2END=OFF -DVERSION="${WORKER_VERSION}" /app/source/ && make -j $(nproc) install && make clean
+# BUILD_TESTS=ON builds and runs the unit tests, which downloads googletest. Off for the release images
+ARG BUILD_TESTS=OFF
+RUN cmake -DCMAKE_INSTALL_PREFIX="/app/install" -DBUILD_CLIENT=OFF -DBUILD_DYNAMICWORKER=ON -DBUILD_DYNAMICWORKER_TEST=${BUILD_TESTS} -DBUILD_END2END=OFF -DVERSION="${WORKER_VERSION}" /app/source/ && make -j $(nproc) install && { [ "${BUILD_TESTS}" != "ON" ] || ctest --test-dir ArmoniK.SDK.DynamicWorker --output-on-failure; } && make clean
 
 # Start with the latest Alpine base image for the final stage
 FROM alpine:3.18.12 AS runner
@@ -82,7 +85,8 @@ RUN apk update && apk add --no-cache \
     c-ares \
     libprotobuf \
     grpc \
-    grpc-cpp
+    grpc-cpp \
+    zlib
 	
 # Create a non-root user and group for running the application
 # This is a security best practice to avoid running applications as the root user
