@@ -1,5 +1,6 @@
 #include "DynamicWorker.h"
 #include "ApplicationManager.h"
+#include "LibraryRoot.h"
 #include <armonik/sdk/common/ArmoniKSdkException.h>
 #include <armonik/sdk/common/ConventionTask.h>
 #include <armonik/sdk/common/Diagnostics.h>
@@ -24,7 +25,8 @@ DynamicWorker::DynamicWorker(std::unique_ptr<armonik::api::grpc::v1::agent::Agen
                              const ArmoniK::Sdk::Common::Configuration &config,
                              const armonik::api::common::logger::Logger &logger)
     : ArmoniKWorker(std::move(agent)), logger(logger.local({{"WorkerName", "DynamicWorker"}})), manager(config, logger),
-      installer_(config.get("Worker__LibraryDirectory"), LibraryArchiveLimits(config)) {
+      installer_(config.get("Worker__LibraryDirectory"), LibraryArchiveLimits(config)),
+      library_root_(config.get("Worker__LibraryRoot")) {
   PreloadLibrary(config);
 }
 
@@ -40,6 +42,8 @@ void DynamicWorker::PreloadLibrary(const ArmoniK::Sdk::Common::Configuration &co
   logger.info("Preloading library " + lib.library_path + " (service namespace '" + service_namespace +
               "', service name '" + service_name + "')");
   try {
+    // Resolved as a task's LibraryPath, so that a task naming the same library matches the preloaded one
+    lib.library_path = ResolveLibraryPath(library_root_, lib.library_path);
     manager.UseLibrary(lib, service_namespace, service_name);
   } catch (const std::exception &e) {
     logger.warning("Failed to preload library " + lib.library_path +
@@ -76,6 +80,9 @@ armonik::api::worker::ProcessStatus DynamicWorker::Execute(armonik::api::worker:
           logger.info("Installed library blob " + lib.library_blob_id + " to " + installed.path);
         }
         lib.library_path = installed.path;
+      } else {
+        // Library on the worker filesystem: LibraryPath is relative to Worker__LibraryRoot when that key is set
+        lib.library_path = ResolveLibraryPath(library_root_, lib.library_path);
       }
 
       return manager.UseLibrary(lib, rawOptions.application_namespace(), rawOptions.application_service())

@@ -52,7 +52,8 @@ if(BUILD_DYNAMICWORKER_TEST)
 
     FILE(GLOB_RECURSE SRC_DYNAMICWORKER_TEST_FILES ${CMAKE_CURRENT_SOURCE_DIR}/test/*.cpp)
     add_executable(${PROJECT_NAME}.Test ${SRC_DYNAMICWORKER_TEST_FILES}
-                   ${SOURCES_FILES_DIR}/ZipArchive.cpp ${SOURCES_FILES_DIR}/LibraryInstaller.cpp)
+                   ${SOURCES_FILES_DIR}/ZipArchive.cpp ${SOURCES_FILES_DIR}/LibraryInstaller.cpp
+                   ${SOURCES_FILES_DIR}/LibraryRoot.cpp)
     setup_options(${PROJECT_NAME}.Test)
     target_include_directories(${PROJECT_NAME}.Test PRIVATE "${HEADER_FILES_DIR}")
     target_link_libraries(${PROJECT_NAME}.Test PRIVATE ArmoniK.SDK.Common ZLIB::ZLIB GTest::gtest_main)
