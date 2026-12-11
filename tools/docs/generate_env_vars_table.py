@@ -38,6 +38,12 @@ To document a new environment variable, add a `@note Configuration key:
 \\`KEY\\` (default: ... | optional)` annotation to its accessor (plus
 `(type: ...)` and/or `(owner: ...)` overrides if inference doesn't apply,
 see above) and re-run the docs build; no other step is needed.
+
+A member that reads several keys (such as a constructor) documents each one
+with its own `Configuration key:` note, followed by the notes that describe
+that key, up to the next key note. The member's brief description is used
+only when it documents a single key, since it describes the member rather
+than any one of its keys.
 """
 import glob
 import os
@@ -109,6 +115,45 @@ def load_source_text():
   return "\n".join(chunks)
 
 
+def add_entry(entries, source_text, key_match, key_notes, shared_notes, brief, symbol, return_type, inferred_type,
+              file_ref, line):
+  var_name, tail = key_match.group(1), key_match.group(2)
+  where = f"{file_ref}:{line}" if file_ref else symbol
+
+  owner_match = OWNER_RE.search(tail)
+  if owner_match:
+    owner = owner_match.group(1).lower()
+  else:
+    owner = "sdk" if f'"{var_name}"' in source_text else "api"
+
+  type_match = TYPE_RE.search(tail)
+  if type_match:
+    var_type = type_match.group(1).lower()
+  elif inferred_type:
+    var_type = inferred_type
+  else:
+    sys.exit(f"Configuration key `{var_name}` ({where}) has no inferable return type "
+             f"(return type: {return_type!r}) -- add an explicit (type: ...) tag")
+
+  default_match = DEFAULT_RE.search(tail)
+  default_value = default_match.group(1).strip() if default_match else None
+  optional = bool(OPTIONAL_RE.search(tail))
+
+  # The brief describes the member; it is kept only when the member documents a single key
+  description = " ".join(text for text in [brief] + shared_notes + key_notes if text)
+  entries.setdefault(var_name, {
+      "var": var_name,
+      "owner": owner,
+      "type": var_type,
+      "default": default_value,
+      "optional": optional,
+      "description": description,
+      "symbol": symbol,
+      "file": file_ref,
+      "line": line,
+  })
+
+
 def extract_entries(source_text):
   entries = {}
   for memberdef in iter_memberdefs():
@@ -128,58 +173,28 @@ def extract_entries(source_text):
     file_ref = loc.get("file") if loc is not None else None
     line = loc.get("line") if loc is not None else None
 
-    key_match = None
-    other_notes = []
+    # Notes are read in order: each `Configuration key:` note starts a key, and the
+    # notes that follow it, up to the next key, describe that key. Notes before the
+    # first key apply to every key of the member.
+    shared_notes = []
+    keys = []
     for note in memberdef.iter("simplesect"):
       if note.get("kind") != "note":
         continue
-      para = note.find("para")
-      if para is None:
+      text = " ".join(flatten(para) for para in note.findall("para"))
+      if not text:
         continue
-      text = flatten(para)
       match = KEY_RE.search(text)
-      if match and key_match is None:
-        key_match = match
+      if match:
+        keys.append((match, []))
+      elif keys:
+        keys[-1][1].append(text)
       else:
-        other_notes.append(text)
+        shared_notes.append(text)
 
-    if key_match is None:
-      continue
-
-    var_name, tail = key_match.group(1), key_match.group(2)
-    where = f"{file_ref}:{line}" if file_ref else symbol
-
-    owner_match = OWNER_RE.search(tail)
-    if owner_match:
-      owner = owner_match.group(1).lower()
-    else:
-      owner = "sdk" if f'"{var_name}"' in source_text else "api"
-
-    type_match = TYPE_RE.search(tail)
-    if type_match:
-      var_type = type_match.group(1).lower()
-    elif inferred_type:
-      var_type = inferred_type
-    else:
-      sys.exit(f"Configuration key `{var_name}` ({where}) has no inferable return type "
-                f"(return type: {return_type!r}) -- add an explicit (type: ...) tag")
-
-    default_match = DEFAULT_RE.search(tail)
-    default_value = default_match.group(1).strip() if default_match else None
-    optional = bool(OPTIONAL_RE.search(tail))
-
-    description = " ".join([description] + other_notes) if other_notes else description
-    entries.setdefault(var_name, {
-        "var": var_name,
-        "owner": owner,
-        "type": var_type,
-        "default": default_value,
-        "optional": optional,
-        "description": description,
-        "symbol": symbol,
-        "file": file_ref,
-        "line": line,
-    })
+    for key_match, key_notes in keys:
+      add_entry(entries, source_text, key_match, key_notes, shared_notes, description if len(keys) == 1 else "",
+                symbol, return_type, inferred_type, file_ref, line)
   return entries
 
 
